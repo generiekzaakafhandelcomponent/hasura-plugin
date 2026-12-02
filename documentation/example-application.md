@@ -10,7 +10,7 @@ All commands below should be run from the **project root** directory unless stat
 
 - Java 21
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/)
-- Node.js 20 (use `nvm use 20`)
+- Node.js 22 (use `nvm use 22`)
 
 ### Start Docker
 
