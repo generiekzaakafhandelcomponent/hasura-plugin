@@ -3,7 +3,7 @@
 ## Prerequisites
 
 - Java 21
-- Node.js 20+
+- Node.js 22+
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/)
 - A running Valtimo instance (v13.24+)
 - A running Hasura instance with a PostgreSQL data source configured
