@@ -46,7 +46,6 @@ import org.springframework.util.LinkedMultiValueMap
 import org.springframework.web.client.RestClient
 
 class HasuraClientTest : BaseTest() {
-
     private lateinit var restClient: RestClient
     private lateinit var hasuraClient: HasuraClient
 
@@ -107,9 +106,13 @@ class HasuraClientTest : BaseTest() {
         )
 
         val firstToken = hasuraClient.fetchClientCredentialsToken(TOKEN_URL, CLIENT_ID, CLIENT_SECRET)
-        val secondToken = hasuraClient.fetchClientCredentialsToken(
-            TOKEN_URL, CLIENT_ID, CLIENT_SECRET, forceRefresh = true,
-        )
+        val secondToken =
+            hasuraClient.fetchClientCredentialsToken(
+                TOKEN_URL,
+                CLIENT_ID,
+                CLIENT_SECRET,
+                forceRefresh = true,
+            )
 
         assertEquals("token-1", firstToken)
         assertEquals("token-2", secondToken)
@@ -148,9 +151,10 @@ class HasuraClientTest : BaseTest() {
     fun `fetchClientCredentialsToken throws when the response has no access_token`() {
         stubTokenResponses(mapOf("token_type" to "Bearer"))
 
-        val exception = assertThrows(IllegalStateException::class.java) {
-            hasuraClient.fetchClientCredentialsToken(TOKEN_URL, CLIENT_ID, CLIENT_SECRET)
-        }
+        val exception =
+            assertThrows(IllegalStateException::class.java) {
+                hasuraClient.fetchClientCredentialsToken(TOKEN_URL, CLIENT_ID, CLIENT_SECRET)
+            }
 
         assertTrue(exception.message!!.contains("access_token"))
     }
@@ -159,25 +163,28 @@ class HasuraClientTest : BaseTest() {
     fun `fetchClientCredentialsToken throws when the token endpoint returns no body`() {
         stubTokenResponses(null)
 
-        val exception = assertThrows(IllegalStateException::class.java) {
-            hasuraClient.fetchClientCredentialsToken(TOKEN_URL, CLIENT_ID, CLIENT_SECRET)
-        }
+        val exception =
+            assertThrows(IllegalStateException::class.java) {
+                hasuraClient.fetchClientCredentialsToken(TOKEN_URL, CLIENT_ID, CLIENT_SECRET)
+            }
 
         assertTrue(exception.message!!.contains("No response"))
     }
 
     private fun stubTokenResponses(vararg responses: Map<String, Any>?) {
         whenever(
-            restClient.post().uri(TOKEN_URL).contentType(MediaType.APPLICATION_FORM_URLENCODED)
+            restClient
+                .post()
+                .uri(TOKEN_URL)
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
                 .body(any<LinkedMultiValueMap<String, String>>())
                 .retrieve()
-                .body(any<ParameterizedTypeReference<Map<String, Any>>>())
+                .body(any<ParameterizedTypeReference<Map<String, Any>>>()),
         ).thenReturn(responses.first(), *responses.drop(1).toTypedArray())
     }
 
     @Nested
     inner class ExecuteGraphQlQuery {
-
         private lateinit var mockServer: MockRestServiceServer
         private lateinit var hasuraClient: HasuraClient
 
@@ -194,7 +201,15 @@ class HasuraClientTest : BaseTest() {
             expectGraphQlRequest(ACCESS_TOKEN)
                 .andRespond(withSuccess("""{"data":{"ping":"pong"}}""", MediaType.APPLICATION_JSON))
 
-            val result = hasuraClient.executeGraphQlQuery(HASURA_URL, TOKEN_URL, CLIENT_ID, CLIENT_SECRET, QUERY, VARIABLES)
+            val result =
+                hasuraClient.executeGraphQlQuery(
+                    HASURA_URL,
+                    TOKEN_URL,
+                    CLIENT_ID,
+                    CLIENT_SECRET,
+                    QUERY,
+                    VARIABLES,
+                )
 
             assertEquals(mapOf("ping" to "pong"), result)
             mockServer.verify()
@@ -203,7 +218,8 @@ class HasuraClientTest : BaseTest() {
         @Test
         fun `sends the query, variables and bearer token with the request`() {
             expectTokenRequest(ACCESS_TOKEN)
-            mockServer.expect(requestTo("$HASURA_URL/v1/graphql"))
+            mockServer
+                .expect(requestTo("$HASURA_URL/v1/graphql"))
                 .andExpect(method(HttpMethod.POST))
                 .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer $ACCESS_TOKEN"))
                 .andExpect(jsonPath("$.query").value(QUERY))
@@ -224,7 +240,15 @@ class HasuraClientTest : BaseTest() {
             expectGraphQlRequest("token-2")
                 .andRespond(withSuccess("""{"data":{"ping":"pong"}}""", MediaType.APPLICATION_JSON))
 
-            val result = hasuraClient.executeGraphQlQuery(HASURA_URL, TOKEN_URL, CLIENT_ID, CLIENT_SECRET, QUERY, VARIABLES)
+            val result =
+                hasuraClient.executeGraphQlQuery(
+                    HASURA_URL,
+                    TOKEN_URL,
+                    CLIENT_ID,
+                    CLIENT_SECRET,
+                    QUERY,
+                    VARIABLES,
+                )
 
             assertEquals(mapOf("ping" to "pong"), result)
             mockServer.verify()
@@ -239,9 +263,10 @@ class HasuraClientTest : BaseTest() {
             expectGraphQlRequest("token-2")
                 .andRespond(withSuccess(invalidJwtErrorResponse(), MediaType.APPLICATION_JSON))
 
-            val exception = assertThrows(HasuraGraphQlException::class.java) {
-                hasuraClient.executeGraphQlQuery(HASURA_URL, TOKEN_URL, CLIENT_ID, CLIENT_SECRET, QUERY, VARIABLES)
-            }
+            val exception =
+                assertThrows(HasuraGraphQlException::class.java) {
+                    hasuraClient.executeGraphQlQuery(HASURA_URL, TOKEN_URL, CLIENT_ID, CLIENT_SECRET, QUERY, VARIABLES)
+                }
 
             assertEquals(401, exception.statusCode)
             mockServer.verify()
@@ -253,9 +278,10 @@ class HasuraClientTest : BaseTest() {
             expectGraphQlRequest(ACCESS_TOKEN)
                 .andRespond(withSuccess("""{"errors":[{"message":"field not found"}]}""", MediaType.APPLICATION_JSON))
 
-            val exception = assertThrows(HasuraGraphQlException::class.java) {
-                hasuraClient.executeGraphQlQuery(HASURA_URL, TOKEN_URL, CLIENT_ID, CLIENT_SECRET, QUERY, VARIABLES)
-            }
+            val exception =
+                assertThrows(HasuraGraphQlException::class.java) {
+                    hasuraClient.executeGraphQlQuery(HASURA_URL, TOKEN_URL, CLIENT_ID, CLIENT_SECRET, QUERY, VARIABLES)
+                }
 
             assertEquals(400, exception.statusCode)
             assertEquals(listOf("field not found"), exception.errors)
@@ -263,7 +289,8 @@ class HasuraClientTest : BaseTest() {
         }
 
         private fun expectTokenRequest(accessToken: String) {
-            mockServer.expect(requestTo(TOKEN_URL))
+            mockServer
+                .expect(requestTo(TOKEN_URL))
                 .andExpect(method(HttpMethod.POST))
                 .andRespond(
                     withSuccess(
@@ -274,7 +301,8 @@ class HasuraClientTest : BaseTest() {
         }
 
         private fun expectGraphQlRequest(accessToken: String): ResponseActions =
-            mockServer.expect(requestTo("$HASURA_URL/v1/graphql"))
+            mockServer
+                .expect(requestTo("$HASURA_URL/v1/graphql"))
                 .andExpect(method(HttpMethod.POST))
                 .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer $accessToken"))
 

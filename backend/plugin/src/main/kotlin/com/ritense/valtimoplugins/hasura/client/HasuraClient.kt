@@ -54,21 +54,25 @@ class HasuraClient(
         }
 
         logger.debug { "Requesting client-credentials token from $tokenUrl for client $clientId" }
-        val form = LinkedMultiValueMap<String, String>().apply {
-            add("grant_type", "client_credentials")
-            add("client_id", clientId)
-            add("client_secret", clientSecret)
-        }
-        val response = restClient.post()
-            .uri(tokenUrl)
-            .contentType(MediaType.APPLICATION_FORM_URLENCODED)
-            .body(form)
-            .retrieve()
-            .body(object : ParameterizedTypeReference<Map<String, Any>>() {})
-            ?: throw IllegalStateException("No response from token endpoint $tokenUrl")
+        val form =
+            LinkedMultiValueMap<String, String>().apply {
+                add("grant_type", "client_credentials")
+                add("client_id", clientId)
+                add("client_secret", clientSecret)
+            }
+        val response =
+            restClient
+                .post()
+                .uri(tokenUrl)
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .body(form)
+                .retrieve()
+                .body(object : ParameterizedTypeReference<Map<String, Any>>() {})
+                ?: throw IllegalStateException("No response from token endpoint $tokenUrl")
 
-        val accessToken = response["access_token"] as? String
-            ?: throw IllegalStateException("Token response from $tokenUrl did not contain an access_token")
+        val accessToken =
+            response["access_token"] as? String
+                ?: throw IllegalStateException("Token response from $tokenUrl did not contain an access_token")
         // Refresh a bit before actual expiry to avoid sending an almost-expired token.
         val expiresInSeconds = ((response["expires_in"] as? Number)?.toLong() ?: 60L) - 10L
 
@@ -99,7 +103,7 @@ class HasuraClient(
             val stillInvalidJwt = response.errors.any { it.extensions?.get("code") == "invalid-jwt" }
             throw HasuraGraphQlException(
                 statusCode = if (stillInvalidJwt) 401 else 400,
-                errors = response.errors.map { it.message },
+                errors = response.errors.map { it.message.orEmpty() },
             )
         }
 
@@ -112,14 +116,17 @@ class HasuraClient(
         query: String,
         variables: Map<String, Any?>,
     ): ClientGraphQlResponse {
-        val baseClient = graphQlClientCache.computeIfAbsent(hasuraUrl) {
-            HttpSyncGraphQlClient.builder(restClient)
-                .url("$hasuraUrl/v1/graphql")
-                .build()
-        }
+        val baseClient =
+            graphQlClientCache.computeIfAbsent(hasuraUrl) {
+                HttpSyncGraphQlClient
+                    .builder(restClient)
+                    .url("$hasuraUrl/v1/graphql")
+                    .build()
+            }
         val client = baseClient.mutate().header("Authorization", "Bearer $token").build()
 
-        return client.document(query)
+        return client
+            .document(query)
             .variables(variables)
             .executeSync()
     }

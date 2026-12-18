@@ -16,18 +16,19 @@
 
 package com.ritense.valtimoplugins.hasura.plugin
 
-import com.fasterxml.jackson.core.type.TypeReference
-import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.ritense.plugin.annotation.Plugin
 import com.ritense.plugin.annotation.PluginAction
 import com.ritense.plugin.annotation.PluginActionProperty
 import com.ritense.plugin.annotation.PluginProperty
 import com.ritense.processlink.domain.ActivityTypeWithEventName.SERVICE_TASK_START
+import com.ritense.valtimo.contract.json.LegacyJsonNodes
 import com.ritense.valtimoplugins.hasura.client.HasuraClient
 import com.ritense.valtimoplugins.hasura.client.HasuraGraphQlException
 import com.ritense.valueresolver.ValueResolverService
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.operaton.bpm.engine.delegate.DelegateExecution
+import tools.jackson.core.type.TypeReference
+import tools.jackson.module.kotlin.jacksonObjectMapper
 
 private val logger = KotlinLogging.logger {}
 
@@ -84,7 +85,7 @@ open class HasuraPlugin(
         @PluginActionProperty resultProcessVariableName: String?,
     ) {
         logger.info { "Executing GraphQL mutation via Hasura at $hasuraUrl" }
-        val raw = execution.getVariable(objectsVariableName)
+        val raw = LegacyJsonNodes.toJackson3(execution.getVariable(objectsVariableName))
         val objects = if (raw is String) objectMapper.readValue(raw, object : TypeReference<Any>() {}) else raw
         val vars = mapOf("objects" to objects)
         val result = executeGraphQlQuery(mutation, vars)
@@ -108,10 +109,27 @@ open class HasuraPlugin(
         variables: String?,
     ): Map<String, Any?> =
         if (!variables.isNullOrBlank()) {
-            val variableMap: Map<String, Any> = objectMapper.readValue(variables, object : TypeReference<Map<String, Any>>() {})
-            val requestedValues = variableMap.values.filterIsInstance<String>().filter { valueResolver.supportsValue(it) }
+            val variableMap: Map<String, Any> =
+                objectMapper.readValue(
+                    variables,
+                    object : TypeReference<Map<String, Any>>() {},
+                )
+            val requestedValues =
+                variableMap.values.filterIsInstance<String>().filter {
+                    valueResolver.supportsValue(
+                        it,
+                    )
+                }
             val resolvedValues = valueResolver.resolveValues(execution.processInstanceId, execution, requestedValues)
-            variableMap.mapValues { (_, value) -> if (value in resolvedValues) resolvedValues[value] else value }
+            variableMap.mapValues { (_, value) ->
+                if (value in
+                    resolvedValues
+                ) {
+                    LegacyJsonNodes.toJackson3(resolvedValues[value])
+                } else {
+                    value
+                }
+            }
         } else {
             emptyMap()
         }

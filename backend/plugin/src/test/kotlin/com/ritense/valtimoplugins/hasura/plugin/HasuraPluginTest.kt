@@ -70,12 +70,18 @@ internal class HasuraPluginTest : BaseTest() {
         whenever(valueResolver.resolveValues(PROCESS_INSTANCE_ID, execution, listOf("pv:caseId")))
             .thenReturn(mapOf("pv:caseId" to "123"))
 
-        val variables = executeAndCaptureVariables(
-            """{"id": "pv:caseId", "url": "https://example.com", "limit": 10, "filter": {"name": "pv:caseId"}}""",
-        )
+        val variables =
+            executeAndCaptureVariables(
+                """{"id": "pv:caseId", "url": "https://example.com", "limit": 10, "filter": {"name": "pv:caseId"}}""",
+            )
 
         assertEquals(
-            mapOf("id" to "123", "url" to "https://example.com", "limit" to 10, "filter" to mapOf("name" to "pv:caseId")),
+            mapOf(
+                "id" to "123",
+                "url" to "https://example.com",
+                "limit" to 10,
+                "filter" to mapOf("name" to "pv:caseId"),
+            ),
             variables,
         )
     }
@@ -112,17 +118,19 @@ internal class HasuraPluginTest : BaseTest() {
 
     @Test
     fun `graphQlByInput fails the task and does not store a result when Hasura denies permission`() {
-        val permissionError = HasuraGraphQlException(
-            statusCode = 400,
-            errors = listOf("field \"secret\" not found in type: 'query_root'"),
-        )
+        val permissionError =
+            HasuraGraphQlException(
+                statusCode = 400,
+                errors = listOf("field \"secret\" not found in type: 'query_root'"),
+            )
         whenever(
             hasuraClient.executeGraphQlQuery(any(), any(), any(), any(), any(), any()),
         ).thenThrow(permissionError)
 
-        val exception = assertThrows(HasuraGraphQlException::class.java) {
-            plugin.graphQlByInput(execution, QUERY, null, "result")
-        }
+        val exception =
+            assertThrows(HasuraGraphQlException::class.java) {
+                plugin.graphQlByInput(execution, QUERY, null, "result")
+            }
 
         assertEquals(permissionError, exception)
         verify(execution, never()).setVariable(any(), any())
@@ -133,7 +141,12 @@ internal class HasuraPluginTest : BaseTest() {
 
         val captor = argumentCaptor<Map<String, Any?>>()
         verify(hasuraClient).executeGraphQlQuery(
-            eq(HASURA_URL), eq(TOKEN_URL), eq(CLIENT_ID), eq(CLIENT_SECRET), eq(QUERY), captor.capture(),
+            eq(HASURA_URL),
+            eq(TOKEN_URL),
+            eq(CLIENT_ID),
+            eq(CLIENT_SECRET),
+            eq(QUERY),
+            captor.capture(),
         )
         return captor.firstValue
     }
